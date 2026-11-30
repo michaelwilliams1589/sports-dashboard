@@ -179,3 +179,20 @@ html.has-bg .card,html.has-bg .g,html.has-bg .sg,html.has-bg .mod,html.has-bg .f
 @media(max-width:800px){.bg-picks{grid-template-columns:repeat(2,1fr)}}
 
 #iconColor{width:48px;height:40px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer}
+/* Storm mode */
+.storm-banner{display:block;border-radius:10px;padding:12px 14px;margin:0 0 14px;color:#111;text-decoration:none;border-left:6px solid rgba(0,0,0,.35)}
+.storm-banner .storm-q{font-weight:bold;font-size:17px;margin-bottom:2px}.storm-banner .more{color:#111;opacity:.8}.storm-banner .pill{background:rgba(0,0,0,.15);color:#111}
+.storm-red{background:#f87171}.storm-orange{background:#fb923c}.storm-yellow{background:#fde047}.storm-green{background:#86efac}
+.radar-map{height:min(62vh,520px);border-radius:10px;overflow:hidden;background:var(--card);margin:10px 0}
+.radar-ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.radar-ctl input[type=range]{flex:1;min-width:140px}
+.sevtag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:bold;color:#111;margin-right:6px}
+/* Photo of the day */
+.potd img{width:100%;max-height:420px;object-fit:cover;border-radius:8px;display:block;margin:8px 0;background:#0003}
+.potd .cap{font-size:13px}
+/* Deals */
+.deal.bought{opacity:.55}.deal .price{font-size:20px;font-weight:bold}.deal .hit{color:#16a34a;font-weight:bold}
+.deal .btnrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.deal .btnrow a,.deal .btnrow button{font-size:12px;padding:5px 9px}
+.shopbtn{display:inline-block;background:var(--input-bg);border:1px solid var(--line);color:inherit;border-radius:6px;text-decoration:none;font-weight:bold}
+.dealform{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.dealform .wide{grid-column:1/-1}
+@media(max-width:640px){.dealform{grid-template-columns:1fr}}
+.basemap-dark{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}

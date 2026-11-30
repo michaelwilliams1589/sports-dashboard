@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0f172a"><script src="theme-boot.js?v=8"></script><meta name="application-name" content="Michael's Hub"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Hub"><link rel="manifest" href="manifest.json?v=8"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=8"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=8"><link rel="icon" href="icons/favicon.ico?v=8"><title>Customize</title><link rel="stylesheet" href="common.css?v=8"></head>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0f172a"><script src="theme-boot.js?v=9"></script><meta name="application-name" content="Michael's Hub"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Hub"><link rel="manifest" href="manifest.json?v=9"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=9"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=9"><link rel="icon" href="icons/favicon.ico?v=9"><title>Customize</title><link rel="stylesheet" href="common.css?v=9"></head>
 <body>
 <h1>⚙ Customize</h1>
 <p class="note" id="intro">Your choices are saved on this phone only. They are not uploaded anywhere. Michael's original setup is the default until you save your own.</p>
@@ -54,6 +54,23 @@
   <div id="mods"></div>
 </div>
 <div class="section">
+  <h2>Home extras</h2>
+  <label class="check"><input type="checkbox" id="stormOn" onchange="setFeature('storm',this.checked)"> <b>Storm mode</b> <span class="meta">— "Storm today?" banner on Home plus the Storm radar tab</span></label>
+  <label class="check" style="margin-top:8px"><input type="checkbox" id="dealsOn" onchange="setFeature('deals',this.checked)"> <b>Deals tracker</b> <span class="meta">— the Deals tab</span></label>
+  <h3>Photo of the day</h3>
+  <div class="btnrow" style="margin-top:4px">
+    <button type="button" id="pNasa" onclick="setPhotoSource('nasa')">NASA daily photo</button>
+    <button type="button" id="pMine" class="ghost" onclick="setPhotoSource('mine')">My photos</button>
+    <button type="button" id="pOff" class="ghost" onclick="setPhotoSource('off')">Off</button>
+  </div>
+  <div id="myPhotosBox" style="display:none">
+    <p class="note">Your photos are stored only in this browser (not in the settings code, not online). One shows on Home each day.</p>
+    <input type="file" id="potdFile" accept="image/*" multiple style="display:none" onchange="onPotdFiles(event)">
+    <div class="btnrow"><button type="button" onclick="document.getElementById('potdFile').click()">Add photos</button><span class="meta" id="potdOut"></span></div>
+    <div id="myPhotos" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+  </div>
+</div>
+<div class="section">
   <h2>Weather city</h2>
   <div class="btnrow">
     <button type="button" id="uF" onclick="setUnits('fahrenheit')">°F</button>
@@ -98,7 +115,7 @@
 </div>
 <div class="section">
   <h2>Backup &amp; reset</h2>
-  <p class="note">On an iPhone, copy this code before you switch phones or after you Add to Home Screen — the installed app can have its own storage. Paste it there and tap Import. Uploaded background and icon photos are left out of this code so it stays short — re-add those photos on the new phone.</p>
+  <p class="note">On an iPhone, copy this code before you switch phones or after you Add to Home Screen — the installed app can have its own storage. Paste it there and tap Import. Your Deals list is included. Uploaded background, icon, and photo-of-the-day photos are left out of this code so it stays short — re-add those photos on the new phone.</p>
   <label class="fld"><span>Settings code</span><textarea id="backup" spellcheck="false"></textarea></label>
   <div class="btnrow">
     <button type="button" onclick="doExport()">Copy settings code</button>
@@ -112,7 +129,7 @@
   <a href="index.html"><button type="button" class="ghost">Done — go to Home</button></a>
   <span class="ok" id="saved"></span>
 </div>
-<script src="config.js?v=8"></script><script src="common.js?v=8"></script><script>
+<script src="config.js?v=9"></script><script src="common.js?v=9"></script><script>
 let cityTimer, teamTimer, proCache={};
 
 if(new URLSearchParams(location.search).get('welcome')==='1'){
@@ -224,7 +241,7 @@ function renderLook(){
   const prev=document.getElementById('iconPreview');
   if(a.iconType==='photo'&&a.iconPhoto){prev.innerHTML='<img alt="" src="'+a.iconPhoto+'">';prev.style.background='transparent';prev.style.color='';}
   else if(a.iconType==='emoji'){prev.innerHTML='';prev.textContent=a.iconEmoji||'🏠';prev.style.background=a.iconColor||a.accent;prev.style.color=contrastInk(a.iconColor||a.accent);}
-  else {prev.innerHTML='<img alt="" src="icons/apple-touch-icon.png?v=8">';prev.style.background='transparent';prev.style.color='';}
+  else {prev.innerHTML='<img alt="" src="icons/apple-touch-icon.png?v=9">';prev.style.background='transparent';prev.style.color='';}
   const er=document.getElementById('iconEmojiRow');
   if(er)er.style.display=a.iconType==='emoji'?'block':'none';
   const em=document.getElementById('iconEmoji');
@@ -305,6 +322,7 @@ function fill(){
   setUnits(HUB.units||'fahrenheit',true);
   cityLabel();
   renderMods();
+  renderExtras();
   renderFavs();
   renderLinks();
   const sel=document.getElementById('league');
@@ -325,6 +343,7 @@ function currentOrder(){
   const coreIds=CORE_TABS.map(t=>t.id);
   const teamKeys=(HUB.teams||[]).map(t=>t.key);
   let order=(HUB.tabOrder||[]).filter(id=>coreIds.includes(id)||teamKeys.includes(id));
+  if(order.length)for(const [id,after] of [['storm','home'],['deals','tech']]) if(!order.includes(id)){const i=order.indexOf(after);order.splice(i>=0?i+1:order.length,0,id);}
   for(const id of ['home',...teamKeys,...coreIds]) if(!order.includes(id)) order.push(id);
   if(!order.includes('home'))order.unshift('home');
   return order.filter(id=>id!=='customize');
@@ -343,6 +362,37 @@ function renderMods(){
   }).join('');
 }
 
+function setFeature(id,on){
+  HUB.modules=HUB.modules||{};HUB.modules[id]=!!on;
+  saveAll(true,{skipFavs:true});
+}
+function renderExtras(){
+  document.getElementById('stormOn').checked=hubOn('storm');
+  document.getElementById('dealsOn').checked=hubOn('deals');
+  const src=hubOn('photo')?((HUB.photo||{}).source||'nasa'):'off';
+  [['pNasa','nasa'],['pMine','mine'],['pOff','off']].forEach(([id,v])=>document.getElementById(id).className=src===v?'':'ghost');
+  document.getElementById('myPhotosBox').style.display=src==='mine'?'':'none';
+  if(src==='mine')renderMyPhotos();
+}
+function setPhotoSource(v){
+  HUB.photo={source:v};HUB.modules=HUB.modules||{};HUB.modules.photo=v!=='off';
+  saveAll(true,{skipMods:true,skipFavs:true});renderExtras();
+}
+async function renderMyPhotos(){
+  const box=document.getElementById('myPhotos');
+  try{const list=await listMyPhotos();
+    box.innerHTML=list.length?list.map(p=>`<div style="position:relative"><img src="${p.data}" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:8px;display:block"><button type="button" class="ghost" style="position:absolute;top:2px;right:2px;padding:0 6px" onclick="removeMyPhoto('${p.id}')" aria-label="Remove photo">✕</button></div>`).join(''):'<div class="meta">No photos yet.</div>';
+  }catch(e){box.innerHTML=`<div class="err">${esc(e.message)}</div>`;}
+}
+async function onPotdFiles(ev){
+  const files=[...(ev.target.files||[])];ev.target.value='';
+  let n=0;
+  for(const f of files){try{const data=await resizeImageFile(f,1200,0.78,'image/jpeg');await addMyPhoto(data,f.name.replace(/\.\w+$/,''));n++;}catch(e){flash('potdOut',e.message||'Could not add that photo.',false);}}
+  if(n)flash('potdOut',`Added ${n} photo${n>1?'s':''}.`,true);
+  renderMyPhotos();
+}
+async function removeMyPhoto(id){await deleteMyPhoto(id);renderMyPhotos();}
+
 function toggleMod(id,on){
   const team=(HUB.teams||[]).find(t=>t.key===id);
   if(team)team.on=!!on;
@@ -350,6 +400,7 @@ function toggleMod(id,on){
   // Don't rebuild the checkbox list here: on Android the delayed click after
   // change would hit the replacement checkbox and immediately toggle it back.
   saveAll(true,{skipMods:true,skipFavs:true});
+  if(id==='storm'||id==='deals')renderExtras();
 }
 function moveMod(id,dir){
   const order=currentOrder();

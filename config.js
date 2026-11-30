@@ -16,12 +16,14 @@ const LEAGUE_BY_SLUG={nba:'nba',nfl:'nfl',mlb:'mlb',nhl:'nhl','college-football'
 
 const CORE_TABS=[
   {id:'home',label:'Home',href:'index.html',locked:true},
+  {id:'storm',label:'Storm',href:'storm.html'},
   {id:'calendar',label:'Calendar',href:'calendar.html'},
   {id:'scores',label:'Scores',href:'scores.html'},
   {id:'playoffs',label:'Playoffs',href:'playoffs.html'},
   {id:'nfl',label:'NFL',href:'nfl.html'},
   {id:'rankings',label:'Rankings',href:'rankings.html'},
   {id:'tech',label:'Tech',href:'tech.html'},
+  {id:'deals',label:'Deals',href:'deals.html'},
   {id:'packages',label:'Packages',href:'packages.html'}
 ];
 
@@ -59,10 +61,12 @@ function defaultConfig(){
     units:'fahrenheit',
     weather:{name:'Okmulgee, OK',lat:35.62,lon:-95.96,country:'US'},
     calendar:{googleSrc:'michael.williams1589@gmail.com',secondaryLabel:'Open Outlook Calendar',secondaryUrl:'https://outlook.live.com/calendar/'},
-    modules:{home:true,calendar:true,scores:true,playoffs:true,nfl:true,rankings:true,tech:true,packages:true},
-    tabOrder:['home','calendar','scores','ou-football','osu-football','ou-basketball','osu-basketball','thunder','playoffs','nfl','rankings','tech','packages'],
+    modules:{home:true,storm:true,calendar:true,scores:true,playoffs:true,nfl:true,rankings:true,tech:true,deals:true,packages:true,photo:true},
+    tabOrder:['home','storm','calendar','scores','ou-football','osu-football','ou-basketball','osu-basketball','thunder','playoffs','nfl','rankings','tech','deals','packages'],
     teams:defaultTeams(),
     techItems:null,
+    deals:null,
+    photo:{source:'nasa'},
     device:'',
     appearance:{theme:'dark',accent:'#fbbf24',background:'default',backgroundPhoto:'',iconType:'default',iconEmoji:'🏠',iconColor:'#fbbf24',iconPhoto:''}
   };
@@ -79,10 +83,12 @@ function setupConfig(){
     units:'fahrenheit',
     weather:{name:'',lat:null,lon:null,country:''},
     calendar:{googleSrc:'',secondaryLabel:'',secondaryUrl:''},
-    modules:{home:true,calendar:true,scores:true,playoffs:false,nfl:false,rankings:false,tech:true,packages:true},
-    tabOrder:['home','calendar','scores','playoffs','nfl','rankings','tech','packages'],
+    modules:{home:true,storm:true,calendar:true,scores:true,playoffs:false,nfl:false,rankings:false,tech:true,deals:true,packages:true,photo:true},
+    tabOrder:['home','storm','calendar','scores','playoffs','nfl','rankings','tech','deals','packages'],
     teams:[],
     techItems:[],
+    deals:[],
+    photo:{source:'nasa'},
     device:detectDevice(),
     appearance:{theme:'dark',accent:'#fbbf24',background:'default',backgroundPhoto:'',iconType:'default',iconEmoji:'🏠',iconColor:'#fbbf24',iconPhoto:''}
   };
@@ -114,10 +120,31 @@ function normalize(raw){
     targetPrice:it.targetPrice==null||it.targetPrice===''?null:it.targetPrice,
     notes:String(it.notes||'').trim()
   })).filter(it=>it.item);
+  if(raw.deals===null)c.deals=c.origin==='setup'?[]:null;
+  else if(Array.isArray(raw.deals))c.deals=raw.deals.map(normalizeDeal).filter(Boolean);
+  if(raw.photo&&['nasa','mine','off'].includes(raw.photo.source))c.photo={source:raw.photo.source};
   c.origin=raw.origin==='setup'?'setup':'custom';
   c.v=1;
   return c;
 }
+
+function priceNum(v){if(v==null||v==='')return null;const n=parseFloat(String(v).replace(/[^0-9.]/g,''));return isFinite(n)?Math.round(n*100)/100:null;}
+function normalizeDeal(d){
+  if(!d||typeof d!=='object')return null;
+  const name=String(d.name||d.item||'').trim().slice(0,120);
+  if(!name)return null;
+  let url=String(d.url||d.link||'').trim();
+  if(url&&!/^https?:\/\//i.test(url))url='https://'+url;
+  return {id:String(d.id||(Date.now().toString(36)+Math.random().toString(36).slice(2,7))),name,url,
+    target:priceNum(d.target??d.targetPrice),current:priceNum(d.current),notes:String(d.notes||'').trim().slice(0,300),
+    bought:!!d.bought,added:Number(d.added)||Date.now()};
+}
+// Starter examples shown only until the person adds their own deals. No real prices.
+const EXAMPLE_DEALS=[
+  {id:'ex1',name:'Example: wireless earbuds',url:'',target:79,current:null,notes:'Example item. Add your own and this list goes away.',bought:false,added:3},
+  {id:'ex2',name:'Example: phone case',url:'',target:25,current:null,notes:'Tap a store button to search prices.',bought:false,added:2},
+  {id:'ex3',name:'Example: USB-C charger',url:'',target:30,current:null,notes:'',bought:false,added:1}
+];
 
 function normalizeTeam(t){
   if(!t||!t.id||!t.sport)return null;
@@ -217,6 +244,7 @@ function navPages(){
   const seen=new Set();
   const pages=[];
   const order=(HUB.tabOrder&&HUB.tabOrder.length)?HUB.tabOrder.slice():CORE_TABS.map(t=>t.id);
+  for(const [id,after] of [['storm','home'],['deals','tech']]) if(!order.includes(id)){const i=order.indexOf(after);order.splice(i>=0?i+1:order.length,0,id);}
   for(const t of teams) if(!order.includes(t.key)){const i=order.indexOf('scores');order.splice(i>=0?i+1:order.length,0,t.key);}
   for(const id of order){
     if(seen.has(id))continue;
@@ -378,12 +406,12 @@ function applyCustomIconLinks(app){
   if(app.iconType==='photo'&&isDataUrl(app.iconPhoto))url=app.iconPhoto;
   else if(app.iconType==='emoji')url=makeEmojiIcon(app.iconEmoji,app.iconColor);
   document.querySelectorAll('link[rel="apple-touch-icon"]').forEach(el=>{
-    el.setAttribute('href',url||'icons/apple-touch-icon.png?v=8');
+    el.setAttribute('href',url||'icons/apple-touch-icon.png?v=9');
   });
   const fav=document.querySelector('link[rel="icon"][type="image/png"]')||document.querySelector('link[rel="icon"]');
   if(fav){
     if(url)fav.setAttribute('href',url);
-    else if(fav.getAttribute('type')==='image/png')fav.setAttribute('href','icons/favicon-32.png?v=8');
+    else if(fav.getAttribute('type')==='image/png')fav.setAttribute('href','icons/favicon-32.png?v=9');
   }
 }
 function makeEmojiIcon(emoji,color){
@@ -529,3 +557,11 @@ if(typeof window!=='undefined'){
   }
 }
 
+
+// ---- Photo of the day: the person's own photos live in IndexedDB on this device only (never in the settings code) ----
+const PHOTO_DB='homehub_photos',PHOTO_STORE='photos';
+function photoDb(){return new Promise((res,rej)=>{if(!('indexedDB' in self))return rej(Error('This browser cannot store photos.'));const r=indexedDB.open(PHOTO_DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(PHOTO_STORE,{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function photoTx(mode,fn){const db=await photoDb();return new Promise((res,rej)=>{const t=db.transaction(PHOTO_STORE,mode);const st=t.objectStore(PHOTO_STORE);const out=fn(st);t.oncomplete=()=>res(out&&out.result!==undefined?out.result:undefined);t.onerror=()=>rej(t.error);});}
+function listMyPhotos(){return photoTx('readonly',st=>st.getAll()).then(a=>(a||[]).sort((x,y)=>x.added-y.added));}
+function addMyPhoto(data,name){return photoTx('readwrite',st=>st.put({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),data,name:String(name||'').slice(0,80),added:Date.now()}));}
+function deleteMyPhoto(id){return photoTx('readwrite',st=>st.delete(id));}

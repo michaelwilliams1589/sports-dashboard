@@ -1,0 +1,87 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0f172a"><script src="theme-boot.js?v=9"></script><meta name="application-name" content="Michael's Hub"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Hub"><link rel="manifest" href="manifest.json?v=9"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=9"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=9"><link rel="icon" href="icons/favicon.ico?v=9"><title>Storm Mode</title><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""><link rel="stylesheet" href="common.css?v=9"></head>
+<body>
+<h1>⛈️ Storm Mode</h1>
+<div class="sub"><span id="upd">Loading…</span><button onclick="load()">Refresh</button><span id="next"></span></div>
+<div id="banner"></div>
+<h2 style="margin:18px 0 6px" id="radarTitle">Radar</h2>
+<div class="radar-ctl"><button type="button" id="play" onclick="togglePlay()">⏸ Pause</button><input type="range" id="frame" min="0" max="0" value="0" oninput="showFrame(+this.value,true)"><span class="meta" id="frameTime"></span></div>
+<div id="map" class="radar-map"></div>
+<div id="radarFallback"></div>
+<p class="note" id="radarNote">Animated radar from RainViewer (past ~2 hours plus a short nowcast), on map tiles © OpenStreetMap contributors. Pinch or use + / − to zoom.</p>
+<h2 style="margin:22px 0 10px">Active alerts</h2>
+<div id="alertList"><div class="meta">Loading…</div></div>
+<div class="card" id="facts" style="margin-top:14px"></div>
+<p class="note">Quick links: <a class="accent-link" href="https://www.spc.noaa.gov/products/outlook/" target="_blank" rel="noopener">SPC severe outlook</a> · <a class="accent-link" id="nwsLink" href="https://www.weather.gov/" target="_blank" rel="noopener">NWS local forecast</a> · <a class="accent-link" href="https://radar.weather.gov/" target="_blank" rel="noopener">NWS radar</a></p>
+<p class="note">Always follow official warnings and local emergency alerts. This page can lag behind them.</p>
+<script src="config.js?v=9"></script><script src="common.js?v=9"></script><script src="storm.js?v=9"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+const W=HUB.weather||{};
+let map=null,frames=[],layers=[],cur=0,playing=true,anim=null,host='';
+document.getElementById('radarTitle').textContent='Radar'+(W.name?' · '+W.name:'');
+if(W.lat!=null)document.getElementById('nwsLink').href=`https://forecast.weather.gov/MapClick.php?lat=${W.lat}&lon=${W.lon}`;
+function sevColor(ev){return {warning:'#f87171',watch:'#fb923c',advisory:'#fde047'}[alertLevel(ev)];}
+function darkTheme(){return document.documentElement.getAttribute('data-theme')!=='light';}
+function radarFallback(why){
+  document.getElementById('map').style.display='none';
+  document.querySelector('.radar-ctl').style.display='none';
+  document.getElementById('radarNote').style.display='none';
+  document.getElementById('radarFallback').innerHTML=stormIsUS()
+   ?`<div class="note">Interactive radar unavailable (${esc(why)}). Showing the NWS national radar loop.</div><img src="https://radar.weather.gov/ridge/standard/CONUS_loop.gif" alt="NWS radar loop" style="width:100%;border-radius:10px">`
+   :`<div class="note">Radar unavailable (${esc(why)}).</div>`;
+}
+function initMap(){
+  if(map)return true;
+  if(typeof L==='undefined'){radarFallback('map library did not load');return false;}
+  const c=W.lat!=null?[W.lat,W.lon]:[37.5,-96];
+  map=L.map('map',{zoomControl:true,attributionControl:true}).setView(c,W.lat!=null?7:4);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:12,attribution:'© OpenStreetMap contributors',className:darkTheme()?'basemap-dark':''}).addTo(map);
+  if(W.lat!=null)L.circleMarker(c,{radius:6,color:'#fbbf24',weight:3,fillOpacity:.9}).addTo(map).bindTooltip(W.name||'You');
+  return true;
+}
+function frameLabel(t){return new Date(t*1000).toLocaleTimeString('en-US',{timeZone:hubTz(),hour:'numeric',minute:'2-digit'})+(tzAbbr()?' '+tzAbbr():'');}
+function showFrame(i,user){
+  if(!frames.length)return;
+  cur=(i+frames.length)%frames.length;
+  if(!layers[cur])layers[cur]=L.tileLayer(`${host}${frames[cur].path}/256/{z}/{x}/{y}/2/1_1.png`,{opacity:0,maxNativeZoom:7,maxZoom:12,attribution:'Radar © RainViewer'}).addTo(map);
+  layers.forEach((l,k)=>l&&l.setOpacity(k===cur?0.7:0));
+  // preload next frame
+  const n=(cur+1)%frames.length;if(!layers[n])layers[n]=L.tileLayer(`${host}${frames[n].path}/256/{z}/{x}/{y}/2/1_1.png`,{opacity:0,maxNativeZoom:7,maxZoom:12}).addTo(map);
+  document.getElementById('frame').value=cur;
+  document.getElementById('frameTime').textContent=frameLabel(frames[cur].time)+(frames[cur].nowcast?' (forecast)':'');
+  if(user&&playing)togglePlay();
+}
+function togglePlay(){playing=!playing;document.getElementById('play').textContent=playing?'⏸ Pause':'▶ Play';clearInterval(anim);if(playing)anim=setInterval(()=>showFrame(cur+1),700);}
+async function loadRadar(){
+  if(!initMap())return;
+  try{
+    const d=await jany('https://api.rainviewer.com/public/weather-maps.json');
+    host=d.host;
+    layers.forEach(l=>l&&map.removeLayer(l));layers=[];
+    frames=[...(d.radar.past||[]),...(d.radar.nowcast||[]).map(f=>Object.assign({nowcast:true},f))];
+    if(!frames.length)throw Error('no radar frames');
+    document.getElementById('frame').max=frames.length-1;
+    showFrame((d.radar.past||[]).length-1);
+    clearInterval(anim);if(playing)anim=setInterval(()=>showFrame(cur+1),700);
+  }catch(e){radarFallback(e.message);}
+}
+function renderAlerts(s){
+  const el=document.getElementById('alertList');
+  if(!s.nws){el.innerHTML='<div class="meta">Official alerts come from the U.S. National Weather Service and are only available for U.S. cities. Storm status here uses the Open-Meteo forecast only.</div>';return;}
+  if(!s.alertsOk){el.innerHTML='<div class="note">NWS alerts unavailable right now. Will retry.</div>';return;}
+  if(!s.alerts.length){el.innerHTML='<div class="meta">No active NWS alerts for this location. 🟢</div>';return;}
+  el.innerHTML=s.alerts.map(p=>`<div class="card" style="margin-bottom:10px;border-left:6px solid ${sevColor(p.event)}"><div><span class="sevtag" style="background:${sevColor(p.event)}">${esc(alertLevel(p.event).toUpperCase())}</span><b>${esc(p.event)}</b></div><div style="margin:6px 0">${esc(p.headline||'')}</div>${p.expires?`<div class="meta">Expires ${esc(fmt(p.expires))}</div>`:''}${p.instruction?`<details><summary class="meta">What to do</summary><div class="meta" style="white-space:pre-wrap">${esc(p.instruction)}</div></details>`:''}</div>`).join('');
+}
+async function load(){
+  document.getElementById('upd').textContent='Refreshing…';
+  if(!hubOn('storm'))document.getElementById('banner').innerHTML='<div class="note">Storm mode is turned off in Customize, but you can still use this page.</div>';
+  const [s]=await Promise.all([stormStatus().catch(e=>({level:null,msg:"Couldn't check storms ("+e.message+")"})),frames.length?Promise.resolve():loadRadar()]);
+  if(hubOn('storm'))document.getElementById('banner').innerHTML=stormBannerHtml(s,false);
+  if(s.alerts)renderAlerts(s);else document.getElementById('alertList').innerHTML='';
+  document.getElementById('facts').innerHTML=s.level?`<h2>Rest of today</h2><div class="meta">Thunderstorm hours in forecast: ${s.thunder} · Highest rain chance: ${s.maxPop}% · Peak instability (CAPE): ${Math.round(s.maxCape)} J/kg${s.maxCape>=2500?' (very unstable)':s.maxCape>=1000?' (unstable)':''}</div><div class="meta">Source: ${esc(s.source)}</div>`:'<div class="meta">Pick a city in <a class="accent-link" href="customize.html">Customize</a>.</div>';
+  document.getElementById('upd').textContent='Last updated '+stamp();
+  // refresh radar frame list every 5 minutes via full reload of the frame list
+  clearTimeout(window._rt);window._rt=setTimeout(()=>{frames=[];load();},300000);
+}
+load();
+</script></body></html>

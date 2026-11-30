@@ -1,0 +1,63 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0f172a"><script src="theme-boot.js?v=9"></script><meta name="application-name" content="Michael's Hub"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Hub"><link rel="manifest" href="manifest.json?v=9"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=9"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=9"><link rel="icon" href="icons/favicon.ico?v=9"><title>Deals Tracker</title><link rel="stylesheet" href="common.css?v=9"></head>
+<body>
+<h1>🏷️ Deals Tracker</h1>
+<p class="note">Track things you want to buy and the price you'd pay. Your list stays on this phone and is included in your settings code (Customize → Backup). Prices are not checked automatically. Use the store buttons to look, then update the current price. Looking for device links? See <a class="accent-link" href="tech.html">Tech</a>.</p>
+<div class="section card">
+  <h2 id="formTitle">Add an item</h2>
+  <div class="dealform" style="margin-top:10px">
+    <label class="fld wide"><span>Item name</span><input id="dName" type="text" placeholder="OnePlus Open 512GB" autocomplete="off"></label>
+    <label class="fld wide"><span>Product link (optional)</span><input id="dUrl" type="url" placeholder="https://…" autocomplete="off"></label>
+    <label class="fld"><span>Target price ($)</span><input id="dTarget" type="text" inputmode="decimal" placeholder="800"></label>
+    <label class="fld"><span>Current price ($, optional)</span><input id="dCurrent" type="text" inputmode="decimal" placeholder="899"></label>
+    <label class="fld wide"><span>Notes (optional)</span><input id="dNotes" type="text" placeholder="Refurbished OK, needs T-Mobile bands" autocomplete="off"></label>
+  </div>
+  <div class="btnrow" style="margin:0"><button type="button" onclick="saveDeal()" id="saveBtn">Add item</button><button type="button" class="ghost" onclick="resetForm()" id="cancelBtn" style="display:none">Cancel edit</button><span class="meta" id="formOut"></span></div>
+</div>
+<div class="btnrow"><label class="meta">Sort <select id="sort" onchange="render()"><option value="new">Newest</option><option value="close">Closest to target</option><option value="name">Name</option><option value="target">Target price</option></select></label><label class="check meta"><input type="checkbox" id="showBought" onchange="render()" checked> Show bought</label></div>
+<div id="list"></div>
+<script src="config.js?v=9"></script><script src="common.js?v=9"></script><script>
+let editing=null;
+const usingExamples=()=>HUB.deals==null;
+function items(){return usingExamples()?EXAMPLE_DEALS.map(d=>Object.assign({example:true},d)):(HUB.deals||[]);}
+function money(n){return n==null?'—':'$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});}
+function shops(name){const q=encodeURIComponent(name.replace(/^Example:\s*/i,''));return [
+ ['Google Shopping',`https://www.google.com/search?tbm=shop&q=${q}`],['Amazon',`https://www.amazon.com/s?k=${q}`],['Best Buy',`https://www.bestbuy.com/site/searchpage.jsp?st=${q}`],['Slickdeals',`https://slickdeals.net/newsearch.php?q=${q}`],['camelcamelcamel',`https://camelcamelcamel.com/search?sq=${q}`]];}
+function gap(d){return d.current!=null&&d.target?(d.current-d.target)/d.target:Infinity;}
+function card(d){
+  const hit=d.current!=null&&d.target!=null&&d.current<=d.target;
+  const status=d.bought?'<span class="pill">Bought ✓</span>':hit?'<span class="hit">🎯 At or below target!</span>':d.current!=null&&d.target!=null?`<span class="meta">${money(d.current-d.target)} above target</span>`:'';
+  const btns=d.example?'':`<button type="button" class="ghost" onclick="toggleBought('${d.id}')">${d.bought?'Undo bought':'Mark bought'}</button><button type="button" class="ghost" onclick="editDeal('${d.id}')">Edit</button><button type="button" class="ghost" onclick="delDeal('${d.id}')">Delete</button>`;
+  return `<div class="card deal ${d.bought?'bought':''}"><h2 style="font-size:17px">${esc(d.name)}${d.example?'<span class="pill">Example</span>':''}</h2>
+  <div style="display:flex;gap:18px;margin:6px 0"><div><div class="price">${money(d.target)}</div><div class="meta">Target</div></div><div><div class="price">${money(d.current)}</div><div class="meta">Current (you enter)</div></div></div>
+  <div>${status}</div>${d.notes?`<div class="meta">${esc(d.notes)}</div>`:''}
+  ${d.url?`<div><a class="accent-link" href="${esc(d.url)}" target="_blank" rel="noopener">Open product page →</a></div>`:''}
+  <div class="btnrow">${shops(d.name).map(([n,u])=>`<a class="shopbtn" href="${esc(u)}" target="_blank" rel="noopener">${n}</a>`).join('')}</div>
+  <div class="btnrow">${btns}</div></div>`;
+}
+function render(){
+  let list=items().slice();
+  const s=document.getElementById('sort').value;
+  if(!document.getElementById('showBought').checked)list=list.filter(d=>!d.bought);
+  list.sort((a,b)=>a.bought-b.bought||(s==='name'?a.name.localeCompare(b.name):s==='target'?(a.target??1e12)-(b.target??1e12):s==='close'?gap(a)-gap(b):b.added-a.added));
+  const hint=usingExamples()?'<div class="note">These are <b>example items</b> only. Add your first item above and they disappear. <button type="button" class="ghost" onclick="clearExamples()">Clear examples</button></div>':'';
+  document.getElementById('list').innerHTML=hint+(list.length?`<div class="cards two">${list.map(card).join('')}</div>`:'<div class="meta">No items yet. Add something you\'re watching above.</div>');
+}
+function persist(){saveConfig(HUB);HUB=loadConfig();render();}
+function clearExamples(){HUB.deals=[];persist();}
+function val(id){return document.getElementById(id).value.trim();}
+function saveDeal(){
+  const name=val('dName');if(!name){document.getElementById('formOut').textContent='Give the item a name.';return;}
+  const d=normalizeDeal({id:editing||undefined,name,url:val('dUrl'),target:val('dTarget'),current:val('dCurrent'),notes:val('dNotes')});
+  if(usingExamples())HUB.deals=[];
+  const i=HUB.deals.findIndex(x=>x.id===editing);
+  if(i>=0){d.added=HUB.deals[i].added;d.bought=HUB.deals[i].bought;HUB.deals[i]=d;}else HUB.deals.push(d);
+  persist();resetForm();document.getElementById('formOut').textContent='Saved.';
+}
+function resetForm(){editing=null;['dName','dUrl','dTarget','dCurrent','dNotes'].forEach(id=>document.getElementById(id).value='');document.getElementById('saveBtn').textContent='Add item';document.getElementById('formTitle').textContent='Add an item';document.getElementById('cancelBtn').style.display='none';document.getElementById('formOut').textContent='';}
+function editDeal(id){const d=HUB.deals.find(x=>x.id===id);if(!d)return;editing=id;
+  document.getElementById('dName').value=d.name;document.getElementById('dUrl').value=d.url;document.getElementById('dTarget').value=d.target??'';document.getElementById('dCurrent').value=d.current??'';document.getElementById('dNotes').value=d.notes;
+  document.getElementById('saveBtn').textContent='Save changes';document.getElementById('formTitle').textContent='Edit item';document.getElementById('cancelBtn').style.display='';scrollTo({top:0,behavior:'smooth'});}
+function toggleBought(id){const d=HUB.deals.find(x=>x.id===id);if(d){d.bought=!d.bought;persist();}}
+function delDeal(id){const d=HUB.deals.find(x=>x.id===id);if(d&&confirm('Delete "'+d.name+'"?')){HUB.deals=HUB.deals.filter(x=>x.id!==id);persist();}}
+render();
+</script></body></html>

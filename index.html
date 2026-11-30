@@ -1,16 +1,18 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0f172a"><script src="theme-boot.js?v=8"></script><meta name="application-name" content="Michael's Hub"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Hub"><link rel="manifest" href="manifest.json?v=8"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=8"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=8"><link rel="icon" href="icons/favicon.ico?v=8"><title>Michael's Hub</title><link rel="stylesheet" href="common.css?v=8"></head>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0f172a"><script src="theme-boot.js?v=9"></script><meta name="application-name" content="Michael's Hub"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Hub"><link rel="manifest" href="manifest.json?v=9"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=9"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=9"><link rel="icon" href="icons/favicon.ico?v=9"><title>Michael's Hub</title><link rel="stylesheet" href="common.css?v=9"></head>
 <body>
 <h1 id="hubTitle">Michael's Hub</h1>
 <div class="sub"><span id="clock">—</span></div>
 <div class="sub"><span id="upd">Loading…</span><button onclick="load()">Refresh</button><span id="next"></span></div>
+<div id="stormBanner"></div>
 <div id="alerts"></div>
 <div class="card" id="wx"><h2>Weather</h2><div class="meta">Loading forecast…</div></div>
+<div class="card potd" id="potd" style="margin-top:14px;display:none"></div>
 <div id="gamesWrap">
 <h2 style="margin:22px 0 10px">Today's games</h2>
 <div id="games"><div class="meta">Loading…</div></div>
 <p class="note" id="scoresNote">Full scores and schedules are on the <a href="scores.html" class="accent-link">Scores</a> tab.</p>
 </div>
-<script src="config.js?v=8"></script><script src="common.js?v=8"></script><script>
+<script src="config.js?v=9"></script><script src="common.js?v=9"></script><script src="storm.js?v=9"></script><script>
 const WXMAP={0:['Clear','☀️'],1:['Mostly clear','🌤️'],2:['Partly cloudy','⛅'],3:['Overcast','☁️'],45:['Fog','🌫️'],48:['Icy fog','🌫️'],51:['Light drizzle','🌦️'],53:['Drizzle','🌦️'],55:['Heavy drizzle','🌧️'],56:['Freezing drizzle','🌧️'],57:['Freezing drizzle','🌧️'],61:['Light rain','🌧️'],63:['Rain','🌧️'],65:['Heavy rain','🌧️'],66:['Freezing rain','🌧️'],67:['Freezing rain','🌧️'],71:['Light snow','🌨️'],73:['Snow','🌨️'],75:['Heavy snow','❄️'],77:['Snow grains','🌨️'],80:['Rain showers','🌦️'],81:['Rain showers','🌧️'],82:['Heavy showers','🌧️'],85:['Snow showers','🌨️'],86:['Heavy snow showers','❄️'],95:['Thunderstorm','⛈️'],96:['Thunderstorm with hail','⛈️'],99:['Severe thunderstorm','⛈️']};
 const wx=c=>WXMAP[c]||['—','🌡️'];
 const deg=n=>n==null?'—':Math.round(n)+'°';
@@ -101,6 +103,52 @@ async function todaysGames(){
   return live;
 }
 
+// ---- Photo of the day ----
+const POTD_KEY='homehub_potd_cache';
+function dayIndex(){const [y,m,d]=todayCT().split('-').map(Number);return Math.floor(Date.UTC(y,m-1,d)/864e5);}
+async function apod(){
+  const today=todayCT();
+  try{const c=JSON.parse(localStorage.getItem(POTD_KEY)||'null');if(c&&c.day===today&&c.src===(HUB.photo||{}).source)return c.data;}catch(_){}
+  let data;
+  try{
+    const d=await jany('https://api.nasa.gov/planetary/apod?api_key=DEMO_KEY&thumbs=true');
+    if(d.error||d.code)throw Error('NASA limit');
+    const isVid=d.media_type!=='image';
+    data={title:d.title,img:isVid?(d.thumbnail_url||''):d.url,link:isVid?d.url:(d.hdurl||d.url)||'https://apod.nasa.gov/apod/',video:isVid,credit:d.copyright?('© '+String(d.copyright).trim().replace(/\s+/g,' ')):'NASA (public domain)',source:'NASA Astronomy Picture of the Day',sourceUrl:'https://apod.nasa.gov/apod/astropix.html',text:d.explanation||''};
+  }catch(e){
+    const [y,m,dd]=today.split('-');
+    const w=await jany(`https://api.wikimedia.org/feed/v1/wikipedia/en/featured/${y}/${m}/${dd}`);
+    const im=w.image;if(!im)throw Error('No picture today');
+    data={title:(im.description&&im.description.text)||im.title.replace(/^File:/,'').replace(/\.\w+$/,''),img:(im.thumbnail||{}).source,link:im.file_page,video:false,credit:((im.artist&&im.artist.text)||'Wikimedia Commons')+(im.license&&im.license.type?' · '+im.license.type:''),source:'Wikimedia Commons Picture of the Day (NASA was unavailable)',sourceUrl:'https://commons.wikimedia.org/wiki/Commons:Picture_of_the_day',text:''};
+  }
+  try{localStorage.setItem(POTD_KEY,JSON.stringify({day:today,src:'nasa',data}));}catch(_){}
+  return data;
+}
+async function renderPhoto(){
+  const el=document.getElementById('potd');
+  const src=(HUB.photo||{}).source||'nasa';
+  if(!hubOn('photo')||src==='off'){el.style.display='none';return;}
+  el.style.display='';
+  if(src==='mine'){
+    let list=[];try{list=await listMyPhotos();}catch(_){}
+    if(!list.length){el.innerHTML='<h2>Photo of the day</h2><div class="meta">Add your own photos in <a class="accent-link" href="customize.html">Customize</a> and one will show here each day.</div>';return;}
+    const p=list[dayIndex()%list.length];
+    el.innerHTML=`<h2>Photo of the day</h2><img src="${p.data}" alt="${esc(p.name||'Your photo')}"><div class="meta cap">${esc(p.name||'From your photos')} · ${list.length} photo${list.length>1?'s':''} rotating daily</div>`;
+    return;
+  }
+  if(el.dataset.day===todayCT())return;
+  try{
+    const d=await apod();
+    el.innerHTML=`<h2>Photo of the day</h2><div class="cap"><b>${esc(d.title)}</b></div>${d.img?`<a href="${esc(d.link)}" target="_blank" rel="noopener"><img src="${esc(d.img)}" alt="${esc(d.title)}" loading="lazy"></a>`:''}${d.video?`<div><a class="accent-link" href="${esc(d.link)}" target="_blank" rel="noopener">▶ Today's pick is a video. Watch it →</a></div>`:''}<div class="meta cap">${esc(d.credit)} · <a class="accent-link" href="${esc(d.sourceUrl)}" target="_blank" rel="noopener">${esc(d.source)}</a></div>${d.text?`<details><summary class="meta">About this picture</summary><div class="meta">${esc(d.text)}</div></details>`:''}`;
+    el.dataset.day=todayCT();
+  }catch(e){el.innerHTML=`<h2>Photo of the day</h2><div class="meta">Couldn't load today's photo (${esc(e.message)}). Will try again later.</div>`;}
+}
+async function stormBanner(){
+  const el=document.getElementById('stormBanner');
+  if(!hubOn('storm')){el.innerHTML='';return;}
+  try{el.innerHTML=stormBannerHtml(await stormStatus(),true);}catch(_){el.innerHTML='';}
+}
+
 async function load(){
   document.getElementById('upd').textContent='Refreshing…';
   let live=false;
@@ -109,7 +157,7 @@ async function load(){
   const aurl=alertsUrl();
   const alP=aurl?jany(aurl).then(renderAlerts).catch(e=>{document.getElementById('alerts').innerHTML=`<div class="note">Weather alerts unavailable (${esc(e.message)}).</div>`;}):Promise.resolve(document.getElementById('alerts').innerHTML='');
   const gP=todaysGames().then(v=>{live=v;}).catch(e=>{document.getElementById('games').innerHTML=`<div class="err">Couldn't load today's games (${esc(e.message)})</div>`;});
-  await Promise.all([wxP,alP,gP]);
+  await Promise.all([wxP,alP,gP,stormBanner(),renderPhoto()]);
   document.getElementById('upd').textContent='Last updated '+stamp()+' · weather: Open-Meteo · alerts: NWS · scores: ESPN';
   autoRefresh(load,live);
 }
