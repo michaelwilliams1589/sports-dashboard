@@ -1,14 +1,14 @@
 // Michael's Hub service worker. Bump VERSION on every release (also bump ?v=N on assets).
-const VERSION = 'v9';
+const VERSION = 'v10';
 const CACHE = 'sports-shell-' + VERSION;
 const SHELL = [
   './', 'index.html', 'scores.html', 'calendar.html', 'playoffs.html', 'tech.html', 'packages.html', 'storm.html', 'deals.html',
   'customize.html', 'team.html',
   'ou-football.html', 'osu-football.html', 'ou-basketball.html', 'osu-basketball.html',
   'thunder.html', 'nfl.html', 'rankings.html',
-  'common.css?v=9', 'common.js?v=9', 'config.js?v=9', 'theme-boot.js?v=9', 'schedule.js?v=9', 'storm.js?v=9', 'manifest.json?v=9', 'tech-watch.json?v=9',
+  'common.css?v=10', 'common.js?v=10', 'config.js?v=10', 'theme-boot.js?v=10', 'schedule.js?v=10', 'storm.js?v=10', 'manifest.json?v=10', 'tech-watch.json?v=10',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  'icons/apple-touch-icon.png?v=9', 'icons/favicon-32.png?v=9', 'icons/favicon.ico?v=9'
+  'icons/apple-touch-icon.png?v=10', 'icons/favicon-32.png?v=10', 'icons/favicon.ico?v=10'
 ];
 
 self.addEventListener('install', e => {

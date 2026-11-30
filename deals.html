@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0f172a"><script src="theme-boot.js?v=9"></script><meta name="application-name" content="Michael's Hub"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Hub"><link rel="manifest" href="manifest.json?v=9"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=9"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=9"><link rel="icon" href="icons/favicon.ico?v=9"><title>Deals Tracker</title><link rel="stylesheet" href="common.css?v=9"></head>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0f172a"><script src="theme-boot.js?v=10"></script><meta name="application-name" content="Michael's Hub"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Hub"><link rel="manifest" href="manifest.json?v=10"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=10"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=10"><link rel="icon" href="icons/favicon.ico?v=10"><title>Deals Tracker</title><link rel="stylesheet" href="common.css?v=10"></head>
 <body>
 <h1>🏷️ Deals Tracker</h1>
 <p class="note">Track things you want to buy and the price you'd pay. Your list stays on this phone and is included in your settings code (Customize → Backup). Prices are not checked automatically. Use the store buttons to look, then update the current price. Looking for device links? See <a class="accent-link" href="tech.html">Tech</a>.</p>
@@ -15,7 +15,7 @@
 </div>
 <div class="btnrow"><label class="meta">Sort <select id="sort" onchange="render()"><option value="new">Newest</option><option value="close">Closest to target</option><option value="name">Name</option><option value="target">Target price</option></select></label><label class="check meta"><input type="checkbox" id="showBought" onchange="render()" checked> Show bought</label></div>
 <div id="list"></div>
-<script src="config.js?v=9"></script><script src="common.js?v=9"></script><script>
+<script src="config.js?v=10"></script><script src="common.js?v=10"></script><script>
 let editing=null;
 const usingExamples=()=>HUB.deals==null;
 function items(){return usingExamples()?EXAMPLE_DEALS.map(d=>Object.assign({example:true},d)):(HUB.deals||[]);}

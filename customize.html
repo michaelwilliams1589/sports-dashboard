@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0f172a"><script src="theme-boot.js?v=9"></script><meta name="application-name" content="Michael's Hub"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Hub"><link rel="manifest" href="manifest.json?v=9"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=9"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=9"><link rel="icon" href="icons/favicon.ico?v=9"><title>Customize</title><link rel="stylesheet" href="common.css?v=9"></head>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0f172a"><script src="theme-boot.js?v=10"></script><meta name="application-name" content="Michael's Hub"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Hub"><link rel="manifest" href="manifest.json?v=10"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=10"><link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=10"><link rel="icon" href="icons/favicon.ico?v=10"><title>Customize</title><link rel="stylesheet" href="common.css?v=10"></head>
 <body>
 <h1>⚙ Customize</h1>
 <p class="note" id="intro">Your choices are saved on this phone only. They are not uploaded anywhere. Michael's original setup is the default until you save your own.</p>
@@ -19,11 +19,15 @@
 </div>
 <div class="section" id="lookSection">
   <h2>Look &amp; icon</h2>
-  <p class="note">Change the theme, colors, background, and app icon on this phone. Dark mode is the default, so the original look stays until you pick something else.</p>
+  <p class="note">Change the theme, accent, text color, background, and app icon on this phone. Dark mode is the default, so the original look stays until you pick something else.</p>
   <div class="lbl">Theme</div>
   <div class="btnrow" id="themeRow"></div>
   <div class="lbl">Accent color</div>
   <div class="swatches" id="swatches"></div>
+  <div class="lbl">Text color</div>
+  <p class="note" style="margin-bottom:6px">Auto uses the theme default. Headings still use the accent color. A softer secondary color is chosen automatically from your pick.</p>
+  <div class="swatches" id="textSwatches"></div>
+  <div id="textContrast" class="text-contrast"></div>
   <div class="lbl">Background</div>
   <div class="bg-picks" id="bgPicks"></div>
   <div class="btnrow">
@@ -129,7 +133,7 @@
   <a href="index.html"><button type="button" class="ghost">Done — go to Home</button></a>
   <span class="ok" id="saved"></span>
 </div>
-<script src="config.js?v=9"></script><script src="common.js?v=9"></script><script>
+<script src="config.js?v=10"></script><script src="common.js?v=10"></script><script>
 let cityTimer, teamTimer, proCache={};
 
 if(new URLSearchParams(location.search).get('welcome')==='1'){
@@ -217,6 +221,17 @@ function renderLook(){
   const pick=document.getElementById('accentPick');
   pick.addEventListener('input',e=>setAccent(e.target.value,true));
   pick.addEventListener('change',e=>setAccent(e.target.value));
+  const themeNow=resolvedTheme(a.theme);
+  const bodyText=resolvedBodyText(a,themeNow);
+  const autoOn=a.textColor==='auto';
+  document.getElementById('textSwatches').innerHTML=
+    `<button type="button" class="swatch swatch-auto${autoOn?' on':''}" onclick="setTextColor('auto')" title="Auto (theme default)">Auto</button>`+
+    TEXT_SWATCHES.map(c=>`<button type="button" class="swatch${a.textColor===c?' on':''}" style="background:${c}" title="${c}" onclick="setTextColor('${c}')"></button>`).join('')+
+    `<input type="color" id="textPick" value="${esc(bodyText)}" title="Custom text color">`;
+  const tp=document.getElementById('textPick');
+  tp.addEventListener('input',e=>setTextColor(e.target.value,true));
+  tp.addEventListener('change',e=>setTextColor(e.target.value));
+  renderTextContrast(a,themeNow,bodyText);
   const previews={
     default:'',
     dusk:'linear-gradient(165deg,#1e1b4b,#9a3412)',
@@ -241,7 +256,7 @@ function renderLook(){
   const prev=document.getElementById('iconPreview');
   if(a.iconType==='photo'&&a.iconPhoto){prev.innerHTML='<img alt="" src="'+a.iconPhoto+'">';prev.style.background='transparent';prev.style.color='';}
   else if(a.iconType==='emoji'){prev.innerHTML='';prev.textContent=a.iconEmoji||'🏠';prev.style.background=a.iconColor||a.accent;prev.style.color=contrastInk(a.iconColor||a.accent);}
-  else {prev.innerHTML='<img alt="" src="icons/apple-touch-icon.png?v=9">';prev.style.background='transparent';prev.style.color='';}
+  else {prev.innerHTML='<img alt="" src="icons/apple-touch-icon.png?v=10">';prev.style.background='transparent';prev.style.color='';}
   const er=document.getElementById('iconEmojiRow');
   if(er)er.style.display=a.iconType==='emoji'?'block':'none';
   const em=document.getElementById('iconEmoji');
@@ -260,6 +275,37 @@ function setAccent(c,soft){
   if(typeof applyAppearance==='function')applyAppearance();
   if(soft)return;
   commitLook();
+}
+function setTextColor(c,soft){
+  const a=ensureAppearance();
+  a.textColor=(c==='auto')?'auto':(sanitizeHex(c,'')||'auto');
+  if(typeof applyAppearance==='function')applyAppearance();
+  if(soft){
+    renderTextContrast(a,resolvedTheme(a.theme),resolvedBodyText(a,resolvedTheme(a.theme)));
+    return;
+  }
+  commitLook();
+}
+function renderTextContrast(a,theme,textHex){
+  const el=document.getElementById('textContrast');
+  if(!el)return;
+  const pageBg=theme==='light'?'#f1f5f9':'#0f172a';
+  const card=theme==='light'?'#ffffff':'#1e293b';
+  const r=Math.min(contrastRatio(textHex,pageBg),contrastRatio(textHex,card));
+  const n=r.toFixed(1);
+  const fancy=a.background&&a.background!=='default';
+  if(a.textColor==='auto'){
+    el.className='text-contrast ok';
+    el.textContent='Using the theme default, which reads well on this background.';
+    return;
+  }
+  let msg,cls;
+  if(r<3){cls='warn';msg=`This color is hard to read on the current ${theme} background (contrast ${n}:1). Try a ${theme==='light'?'darker':'lighter'} color.`;}
+  else if(r<4.5){cls='soft';msg=`This may be hard to read in some spots (contrast ${n}:1). A ${theme==='light'?'darker':'lighter'} color will be easier on the eyes.`;}
+  else {cls='ok';msg=`Looks readable on the current theme (contrast ${n}:1).`;}
+  if(fancy)msg+=' Contrast can also change over a photo or gradient background.';
+  el.className='text-contrast '+cls;
+  el.textContent=msg;
 }
 function setBackground(id){
   const a=ensureAppearance();

@@ -68,7 +68,7 @@ function defaultConfig(){
     deals:null,
     photo:{source:'nasa'},
     device:'',
-    appearance:{theme:'dark',accent:'#fbbf24',background:'default',backgroundPhoto:'',iconType:'default',iconEmoji:'🏠',iconColor:'#fbbf24',iconPhoto:''}
+    appearance:{theme:'dark',accent:'#fbbf24',textColor:'auto',background:'default',backgroundPhoto:'',iconType:'default',iconEmoji:'🏠',iconColor:'#fbbf24',iconPhoto:''}
   };
 }
 
@@ -90,7 +90,7 @@ function setupConfig(){
     deals:[],
     photo:{source:'nasa'},
     device:detectDevice(),
-    appearance:{theme:'dark',accent:'#fbbf24',background:'default',backgroundPhoto:'',iconType:'default',iconEmoji:'🏠',iconColor:'#fbbf24',iconPhoto:''}
+    appearance:{theme:'dark',accent:'#fbbf24',textColor:'auto',background:'default',backgroundPhoto:'',iconType:'default',iconEmoji:'🏠',iconColor:'#fbbf24',iconPhoto:''}
   };
 }
 
@@ -332,6 +332,7 @@ if(typeof location!=='undefined'&&typeof localStorage!=='undefined'){
 
 
 const ACCENT_SWATCHES=['#fbbf24','#38bdf8','#34d399','#fb7185','#a78bfa','#fb923c','#f87171','#60a5fa','#e2e8f0','#f472b6'];
+const TEXT_SWATCHES=['#ffffff','#e2e8f0','#fde68a','#bae6fd','#bbf7d0','#fbcfe8','#0f172a','#000000','#1e3a5f','#14532d','#7c2d12'];
 const BG_PRESETS=[
   {id:'default',label:'Default'},
   {id:'dusk',label:'Dusk'},
@@ -352,7 +353,7 @@ function sanitizeHex(h,fallback){
     const x=t.slice(1).toLowerCase();
     return '#'+x[0]+x[0]+x[1]+x[1]+x[2]+x[2];
   }
-  return fallback||'#fbbf24';
+  return fallback===undefined||fallback===null?'#fbbf24':fallback;
 }
 function normalizeAppearance(a){
   a=(a&&typeof a==='object')?a:{};
@@ -367,7 +368,12 @@ function normalizeAppearance(a){
   const iconColor=sanitizeHex(a.iconColor,accent);
   const iconPhoto=isDataUrl(a.iconPhoto)?a.iconPhoto:'';
   if(iconType==='photo'&&!iconPhoto)iconType='default';
-  return {theme,accent,background,backgroundPhoto,iconType,iconEmoji,iconColor,iconPhoto};
+  let textColor='auto';
+  if(a.textColor&&a.textColor!=='auto'){
+    const t=sanitizeHex(a.textColor,'');
+    textColor=t||'auto';
+  }
+  return {theme,accent,textColor,background,backgroundPhoto,iconType,iconEmoji,iconColor,iconPhoto};
 }
 function parseHex(h){
   const t=sanitizeHex(h,'#fbbf24').slice(1);
@@ -378,6 +384,34 @@ function luminance(hex){
   return 0.2126*a[0]+0.7152*a[1]+0.0722*a[2];
 }
 function contrastInk(hex){return luminance(hex)>0.45?'#0f172a':'#ffffff'}
+function contrastRatio(a,b){
+  const L1=luminance(a),L2=luminance(b);
+  const hi=Math.max(L1,L2),lo=Math.min(L1,L2);
+  return (hi+0.05)/(lo+0.05);
+}
+function defaultTextColor(theme){return theme==='light'?'#0f172a':'#e2e8f0'}
+function defaultMutedColor(theme){return theme==='light'?'#475569':'#94a3b8'}
+function mutedFromText(textHex,theme){
+  const bg=theme==='light'?'#f1f5f9':'#0f172a';
+  let muted=mixHex(textHex,bg,0.42);
+  if(contrastRatio(muted,bg)<3)muted=mixHex(textHex,bg,0.25);
+  if(contrastRatio(muted,bg)<3)muted=textHex;
+  return muted;
+}
+function resolvedBodyText(app,theme){
+  if(app&&app.textColor&&app.textColor!=='auto')return app.textColor;
+  return defaultTextColor(theme);
+}
+function applyBodyText(app,theme){
+  const root=document.documentElement;
+  if(app&&app.textColor&&app.textColor!=='auto'){
+    root.style.setProperty('--text',app.textColor);
+    root.style.setProperty('--muted',mutedFromText(app.textColor,theme));
+  }else{
+    root.style.removeProperty('--text');
+    root.style.removeProperty('--muted');
+  }
+}
 function mixHex(hex,toward,amt){
   const a=parseHex(hex),b=parseHex(toward);
   return '#'+[0,1,2].map(i=>Math.round(a[i]+(b[i]-a[i])*amt).toString(16).padStart(2,'0')).join('');
@@ -406,12 +440,12 @@ function applyCustomIconLinks(app){
   if(app.iconType==='photo'&&isDataUrl(app.iconPhoto))url=app.iconPhoto;
   else if(app.iconType==='emoji')url=makeEmojiIcon(app.iconEmoji,app.iconColor);
   document.querySelectorAll('link[rel="apple-touch-icon"]').forEach(el=>{
-    el.setAttribute('href',url||'icons/apple-touch-icon.png?v=9');
+    el.setAttribute('href',url||'icons/apple-touch-icon.png?v=10');
   });
   const fav=document.querySelector('link[rel="icon"][type="image/png"]')||document.querySelector('link[rel="icon"]');
   if(fav){
     if(url)fav.setAttribute('href',url);
-    else if(fav.getAttribute('type')==='image/png')fav.setAttribute('href','icons/favicon-32.png?v=9');
+    else if(fav.getAttribute('type')==='image/png')fav.setAttribute('href','icons/favicon-32.png?v=10');
   }
 }
 function makeEmojiIcon(emoji,color){
@@ -438,6 +472,7 @@ function applyAppearance(){
   root.style.setProperty('--accent',app.accent);
   root.style.setProperty('--accent-ink',contrastInk(app.accent));
   root.style.setProperty('--accent-text',accentTextColor(app.accent,theme));
+  applyBodyText(app,theme);
   root.setAttribute('data-bg',app.background);
   root.classList.remove('has-bg');
   root.style.removeProperty('--bg-image');
